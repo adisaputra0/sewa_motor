@@ -10,7 +10,7 @@ class RentalProvider extends ChangeNotifier {
   final DatabaseHelper _dbHelper;
 
   RentalProvider({DatabaseHelper? dbHelper})
-    : _dbHelper = dbHelper ?? DatabaseHelper.instance;
+      : _dbHelper = dbHelper ?? DatabaseHelper.instance;
 
   List<Motor> _motors = [];
   List<Booking> _bookings = [];
@@ -39,9 +39,9 @@ class RentalProvider extends ChangeNotifier {
 
   bool get hasActiveFilters =>
       _selectedMerek != 'Semua' ||
-      _minHarga != null ||
-      _maxHarga != null ||
-      _filterTanggalMulai != null;
+          _minHarga != null ||
+          _maxHarga != null ||
+          _filterTanggalMulai != null;
 
   /// Daftar merek unik yang tersedia untuk dropdown filter.
   List<String> get availableMerekList {
@@ -95,7 +95,7 @@ class RentalProvider extends ChangeNotifier {
   int get totalPendapatan {
     return _bookings.fold(
       0,
-      (sum, item) => sum + item.totalBiayaSewa + item.denda,
+          (sum, item) => sum + item.totalBiayaSewa + item.denda,
     );
   }
 
@@ -194,8 +194,6 @@ class RentalProvider extends ChangeNotifier {
 
   /// Membuat booking baru setelah memvalidasi ketersediaan motor (anti-overlap).
   /// Mengembalikan `null` jika berhasil, atau pesan error jika gagal/bentrok.
-  /// Membuat booking baru setelah memvalidasi ketersediaan motor (anti-overlap).
-  /// Mengembalikan `null` jika berhasil, atau pesan error jika gagal/bentrok.
   Future<String?> createBooking({
     required Motor motor,
     required String namaPenyewa,
@@ -206,14 +204,11 @@ class RentalProvider extends ChangeNotifier {
       return 'Data motor tidak valid.';
     }
 
-    final normMulai = RentalRules.normalizeDate(tanggalMulai);
-    final normSelesai = RentalRules.normalizeDate(tanggalSelesai);
-
-    if (normSelesai.isBefore(normMulai)) {
-      return 'Tanggal selesai tidak boleh sebelum tanggal mulai.';
+    if (tanggalSelesai.isBefore(tanggalMulai)) {
+      return 'Waktu selesai tidak boleh sebelum waktu mulai.';
     }
 
-    // Cek ketersediaan tetap pakai tanggal saja (isOverlap sudah normalizeDate di dalamnya)
+    // Cek ketersediaan sesuai logika isOverlap di RentalRules
     final tersedia = RentalRules.isMotorTersedia(
       motorId: motor.id!,
       tanggalMulai: tanggalMulai,
@@ -222,7 +217,7 @@ class RentalProvider extends ChangeNotifier {
     );
 
     if (!tersedia) {
-      return 'Motor ${motor.merek} (${motor.platNomor}) sudah dipesan pada rentang tanggal tersebut.';
+      return 'Motor ${motor.merek} (${motor.platNomor}) sudah dipesan pada rentang waktu tersebut.';
     }
 
     final totalBiaya = RentalRules.hitungTotalBiayaSewa(
@@ -231,33 +226,11 @@ class RentalProvider extends ChangeNotifier {
       tarifHarian: motor.tarifHarian,
     );
 
-    // Ambil jam sekarang jika tanggalMulai dari form tidak memiliki jam (00:00)
-    final now = DateTime.now();
-    final hasCustomTime = tanggalMulai.hour != 0 || tanggalMulai.minute != 0;
-    final jam = hasCustomTime ? tanggalMulai.hour : now.hour;
-    final menit = hasCustomTime ? tanggalMulai.minute : now.minute;
-
-    final mulaiDenganJam = DateTime(
-      tanggalMulai.year,
-      tanggalMulai.month,
-      tanggalMulai.day,
-      jam,
-      menit,
-    );
-
-    final selesaiDenganJamMasuk = DateTime(
-      tanggalSelesai.year,
-      tanggalSelesai.month,
-      tanggalSelesai.day,
-      jam,
-      menit,
-    );
-
     final booking = Booking(
       motorId: motor.id!,
       namaPenyewa: namaPenyewa.trim(),
-      tanggalMulai: mulaiDenganJam,
-      tanggalSelesai: selesaiDenganJamMasuk,
+      tanggalMulai: tanggalMulai,
+      tanggalSelesai: tanggalSelesai,
       totalBiayaSewa: totalBiaya,
       status: Booking.statusAktif,
     );
@@ -280,7 +253,7 @@ class RentalProvider extends ChangeNotifier {
     final motor = getMotorById(booking.motorId);
     final tarifHarian = motor?.tarifHarian ?? RentalRules.defaultTarifHarian;
 
-    // Batas kembali mengikuti jam yang tersimpan di booking.tanggalSelesai (sama dengan jam masuk)
+    // Batas kembali mengikuti jam yang tersimpan di booking.tanggalSelesai
     final denda = RentalRules.hitungDenda(
       batasKembali: booking.tanggalSelesai,
       waktuKembaliAktual: waktuKembaliAktual,

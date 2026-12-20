@@ -32,9 +32,9 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
   void initState() {
     super.initState();
     _selectedMotor = widget.initialMotor;
-    final now = RentalRules.normalizeDate(DateTime.now());
-    _tanggalMulai = now;
-    _tanggalSelesai = now.add(const Duration(days: 1));
+    final now = DateTime.now();
+    _tanggalMulai = DateTime(now.year, now.month, now.day, now.hour, now.minute);
+    _tanggalSelesai = _tanggalMulai.add(const Duration(days: 1));
   }
 
   @override
@@ -44,16 +44,29 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
   }
 
   Future<void> _pickTanggalMulai() async {
-    final picked = await showDatePicker(
+    final pickedDate = await showDatePicker(
       context: context,
       initialDate: _tanggalMulai,
       firstDate: DateTime(2020),
       lastDate: DateTime(2035),
     );
-    if (picked == null || !mounted) return;
+    if (pickedDate == null || !mounted) return;
+
+    final pickedTime = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(_tanggalMulai),
+    );
+    if (pickedTime == null || !mounted) return;
+
     setState(() {
-      _tanggalMulai = RentalRules.normalizeDate(picked);
-      if (_tanggalSelesai.isBefore(_tanggalMulai)) {
+      _tanggalMulai = DateTime(
+        pickedDate.year,
+        pickedDate.month,
+        pickedDate.day,
+        pickedTime.hour,
+        pickedTime.minute,
+      );
+      if (!_tanggalSelesai.isAfter(_tanggalMulai)) {
         _tanggalSelesai = _tanggalMulai.add(const Duration(days: 1));
       }
       _overlapError = null;
@@ -61,17 +74,42 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
   }
 
   Future<void> _pickTanggalSelesai() async {
-    final picked = await showDatePicker(
+    final initial = _tanggalSelesai.isBefore(_tanggalMulai)
+        ? _tanggalMulai
+        : _tanggalSelesai;
+    final pickedDate = await showDatePicker(
       context: context,
-      initialDate: _tanggalSelesai.isBefore(_tanggalMulai)
-          ? _tanggalMulai
-          : _tanggalSelesai,
-      firstDate: _tanggalMulai,
+      initialDate: initial,
+      firstDate: RentalRules.normalizeDate(_tanggalMulai),
       lastDate: DateTime(2035),
     );
-    if (picked == null || !mounted) return;
+    if (pickedDate == null || !mounted) return;
+
+    final pickedTime = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(_tanggalSelesai),
+    );
+    if (pickedTime == null || !mounted) return;
+
+    final result = DateTime(
+      pickedDate.year,
+      pickedDate.month,
+      pickedDate.day,
+      pickedTime.hour,
+      pickedTime.minute,
+    );
+
+    if (result.isBefore(_tanggalMulai)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Waktu selesai tidak boleh sebelum waktu mulai'),
+        ),
+      );
+      return;
+    }
+
     setState(() {
-      _tanggalSelesai = RentalRules.normalizeDate(picked);
+      _tanggalSelesai = result;
       _overlapError = null;
     });
   }
@@ -212,13 +250,16 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Text('Mulai', style: TextStyle(fontSize: 11)),
-                        Text(AppFormatters.formatDate(_tanggalMulai)),
+                        Text(
+                          AppFormatters.formatDateTime(_tanggalMulai),
+                          style: const TextStyle(fontSize: 12),
+                        ),
                       ],
                     ),
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(
                         vertical: 12,
-                        horizontal: 12,
+                        horizontal: 10,
                       ),
                       alignment: Alignment.centerLeft,
                     ),
@@ -233,13 +274,16 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Text('Selesai', style: TextStyle(fontSize: 11)),
-                        Text(AppFormatters.formatDate(_tanggalSelesai)),
+                        Text(
+                          AppFormatters.formatDateTime(_tanggalSelesai),
+                          style: const TextStyle(fontSize: 12),
+                        ),
                       ],
                     ),
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(
                         vertical: 12,
-                        horizontal: 12,
+                        horizontal: 10,
                       ),
                       alignment: Alignment.centerLeft,
                     ),
@@ -280,8 +324,8 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
                     Text(
                       'Estimasi Biaya Sewa',
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                     const SizedBox(height: 10),
                     _SummaryRow(
@@ -316,10 +360,10 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
               onPressed: _isSaving ? null : _submit,
               icon: _isSaving
                   ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
                   : const Icon(Icons.check_rounded),
               label: const Text('Konfirmasi Booking'),
               style: FilledButton.styleFrom(
@@ -348,9 +392,9 @@ class _SummaryRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final style = isBold
         ? Theme.of(context)
-            .textTheme
-            .titleMedium
-            ?.copyWith(fontWeight: FontWeight.bold)
+        .textTheme
+        .titleMedium
+        ?.copyWith(fontWeight: FontWeight.bold)
         : Theme.of(context).textTheme.bodyMedium;
 
     return Padding(

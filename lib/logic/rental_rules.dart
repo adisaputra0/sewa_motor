@@ -89,23 +89,18 @@ class RentalRules {
   // VALIDASI JADWAL BERTUMPUK (OVERLAP)
   // ===========================================================================
 
-  /// Mengecek apakah dua rentang tanggal [startA..endA] dan [startB..endB]
-  /// saling bertumpuk secara inklusif (termasuk tanggal batas).
+  /// Mengecek apakah dua rentang waktu [startA..endA] dan [startB..endB]
+  /// saling bertumpuk secara inklusif (termasuk waktu batas).
   static bool isOverlap(
-    DateTime startA,
-    DateTime endA,
-    DateTime startB,
-    DateTime endB,
-  ) {
-    final normStartA = normalizeDate(startA);
-    final normEndA = normalizeDate(endA);
-    final normStartB = normalizeDate(startB);
-    final normEndB = normalizeDate(endB);
-
-    return !normEndA.isBefore(normStartB) && !normStartA.isAfter(normEndB);
+      DateTime startA,
+      DateTime endA,
+      DateTime startB,
+      DateTime endB,
+      ) {
+    return !endA.isBefore(startB) && !startA.isAfter(endB);
   }
 
-  /// Mengecek apakah motor dengan [motorId] tersedia pada rentang tanggal
+  /// Mengecek apakah motor dengan [motorId] tersedia pada rentang waktu
   /// [tanggalMulai] hingga [tanggalSelesai] berdasarkan daftar [bookings].
   /// Hanya booking berstatus `'aktif'` yang memblokir ketersediaan.
   static bool isMotorTersedia({
