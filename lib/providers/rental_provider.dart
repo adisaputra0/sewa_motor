@@ -10,7 +10,7 @@ class RentalProvider extends ChangeNotifier {
   final DatabaseHelper _dbHelper;
 
   RentalProvider({DatabaseHelper? dbHelper})
-      : _dbHelper = dbHelper ?? DatabaseHelper.instance;
+    : _dbHelper = dbHelper ?? DatabaseHelper.instance;
 
   List<Motor> _motors = [];
   List<Booking> _bookings = [];
@@ -194,6 +194,8 @@ class RentalProvider extends ChangeNotifier {
 
   /// Membuat booking baru setelah memvalidasi ketersediaan motor (anti-overlap).
   /// Mengembalikan `null` jika berhasil, atau pesan error jika gagal/bentrok.
+  /// Membuat booking baru setelah memvalidasi ketersediaan motor (anti-overlap).
+  /// Mengembalikan `null` jika berhasil, atau pesan error jika gagal/bentrok.
   Future<String?> createBooking({
     required Motor motor,
     required String namaPenyewa,
@@ -211,10 +213,11 @@ class RentalProvider extends ChangeNotifier {
       return 'Tanggal selesai tidak boleh sebelum tanggal mulai.';
     }
 
+    // Cek ketersediaan tetap pakai tanggal saja (isOverlap sudah normalizeDate di dalamnya)
     final tersedia = RentalRules.isMotorTersedia(
       motorId: motor.id!,
-      tanggalMulai: normMulai,
-      tanggalSelesai: normSelesai,
+      tanggalMulai: tanggalMulai,
+      tanggalSelesai: tanggalSelesai,
       bookings: _bookings,
     );
 
@@ -223,16 +226,38 @@ class RentalProvider extends ChangeNotifier {
     }
 
     final totalBiaya = RentalRules.hitungTotalBiayaSewa(
-      tanggalMulai: normMulai,
-      tanggalSelesai: normSelesai,
+      tanggalMulai: tanggalMulai,
+      tanggalSelesai: tanggalSelesai,
       tarifHarian: motor.tarifHarian,
+    );
+
+    // Ambil jam sekarang jika tanggalMulai dari form tidak memiliki jam (00:00)
+    final now = DateTime.now();
+    final hasCustomTime = tanggalMulai.hour != 0 || tanggalMulai.minute != 0;
+    final jam = hasCustomTime ? tanggalMulai.hour : now.hour;
+    final menit = hasCustomTime ? tanggalMulai.minute : now.minute;
+
+    final mulaiDenganJam = DateTime(
+      tanggalMulai.year,
+      tanggalMulai.month,
+      tanggalMulai.day,
+      jam,
+      menit,
+    );
+
+    final selesaiDenganJamMasuk = DateTime(
+      tanggalSelesai.year,
+      tanggalSelesai.month,
+      tanggalSelesai.day,
+      jam,
+      menit,
     );
 
     final booking = Booking(
       motorId: motor.id!,
       namaPenyewa: namaPenyewa.trim(),
-      tanggalMulai: normMulai,
-      tanggalSelesai: normSelesai,
+      tanggalMulai: mulaiDenganJam,
+      tanggalSelesai: selesaiDenganJamMasuk,
       totalBiayaSewa: totalBiaya,
       status: Booking.statusAktif,
     );
@@ -255,8 +280,7 @@ class RentalProvider extends ChangeNotifier {
     final motor = getMotorById(booking.motorId);
     final tarifHarian = motor?.tarifHarian ?? RentalRules.defaultTarifHarian;
 
-    // Batas kembali adalah akhir hari tanggalSelesai (23:59) atau jam 00:00?
-    // Gunakan tanggalSelesai sebagai batas waktu pengembalian.
+    // Batas kembali mengikuti jam yang tersimpan di booking.tanggalSelesai (sama dengan jam masuk)
     final denda = RentalRules.hitungDenda(
       batasKembali: booking.tanggalSelesai,
       waktuKembaliAktual: waktuKembaliAktual,
